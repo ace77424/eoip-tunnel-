@@ -1,2 +1,106 @@
 # eoip-tunnel-
 pengenalann dan langkah konfigurasi eoip menghubungkan dua router 
+
+eoip atau ethernet over ip adalah sebuah protokol propriority mikrotik digunakan untuk membuat tunnel layer2 di atas layer3 
+layer 3 ini nantinya adalah tempat dilewatkanya protokol gre (generic routing encapsulation) yang berfungsi membungkus
+frame ethernet dan akan di kirimkan melalui ip layer 3
+
+disini kita akan mencoba mengimplementasikanya berdasarkan skema dunia nyata menggunakan 2 router yang akan kita berikan 
+interface eoip agar kedua router ini bisa saling melakukan ping menggunaka ip dari interface eoip tersebut.
+
+🗺️TOPOLOGI
+🛜router mikrotik1
+ip public:11.11.11.1
+ip tunnel:192.168.10.1/24
+tunnel id:69
+
+🛜router mikrotik2
+ip public:11.11.11.2
+ip tunnel:192.168.10.2/24
+tunnel id:69
+
+hubungkan ether1 letak ip public itu dipasang.
+
+
+jika kamu sudah mengonfigurasi untuk ip publicnya sekarang kamu bisa mengonfigurasi untuk eoip nya
+
+mikrotik.1:
+
+interface/eoip add name=tunnel-1 remote-address=11.11.11.2 tunnel-id=69 isi remote address dengan ip public milik router mikrotik2
+yang akan dibuat tunneling
+
+===============check-apakah konfigurasi kita sudah ditambahkan=================
+[admin@mikrotik1] > interface/pr
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, L2MTU, MAC-ADDRESS
+#   NAME      TYPE      ACTUAL-MTU  L2MTU  MAC-ADDRESS      
+0 R ether1    ether           1500         50:30:B5:00:03:00
+1   ether2    ether           1500         50:30:B5:00:03:01
+2   ether3    ether           1500         50:30:B5:00:03:02
+3   ether4    ether           1500         50:30:B5:00:03:03
+4 R lo        loopback       65536         00:00:00:00:00:00
+5   tunnel-1  eoip            1458  65535  FE:58:A1:AF:0B:C8
+[admin@mikrotik1] >    
+ ============== bisa kita lihat interface eoip tunnel nya sudah tertambahkan ===============
+
+mikrotik2.
+========================= tambahkan interface tunnel eoip nya =========================================
+[admin@mikrotik2] > interface/eoip add name=tunnel-2 remote-address=11.11.11.1 tunnel-id=69
+[admin@mikrotik2] > interface/pr
+Flags: R - RUNNING
+Columns: NAME, TYPE, ACTUAL-MTU, L2MTU, MAC-ADDRESS
+#   NAME      TYPE      ACTUAL-MTU  L2MTU  MAC-ADDRESS      
+0 R ether1    ether           1500         50:DE:66:00:07:00
+1   ether2    ether           1500         50:DE:66:00:07:01
+2   ether3    ether           1500         50:DE:66:00:07:02
+3   ether4    ether           1500         50:DE:66:00:07:03
+4 R lo        loopback       65536         00:00:00:00:00:00
+5 R tunnel-2  eoip            1458  65535  FE:B9:DE:FA:88:9F
+
+======================== bisa kita lihat bahwa interface nya sudah sukses tertambahkan dan bisa kita lihat status running dan kalian juga bisa check pada interface mikrotik 1 untuk memastikan interface oeip mikrotik1 juga berstatus running================================================
+
+sekarang tinggal opsi kita mau mengofigurasi seperti apa eoip ini nantinya bisa juga untuk tunneling antar interface lokal mikrotik1 dan dua itu bisa seolah olah dalamm satu broadcast domain yang sama namun disini aku hanya akan melakukan percobaan ping antar tunnel saja.
+
+tambahkan ip untuk setiap interface eoip
+mikrotik1:
+[admin@mikrotik1] > ip addr add address=192.168.10.1/24 interface=tunnel-1 
+[admin@mikrotik1] > ip addr pr
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+# ADDRESS          NETWORK       INTERFACE  VRF 
+0 11.11.11.1/24    11.11.11.0    ether1     main
+1 192.168.10.1/24  192.168.10.0  tunnel-1   main
+[admin@mikrotik1] > 
+
+
+mikrotik2:
+[admin@mikrotik2] > ip addr set 1 address=192.168.10.2/24 interface=tunnel-2 
+[admin@mikrotik2] > ip addr pr
+Columns: ADDRESS, NETWORK, INTERFACE, VRF
+# ADDRESS          NETWORK       INTERFACE  VRF 
+0 11.11.11.2/24    11.11.11.0    ether1     main
+1 192.168.10.2/24  192.168.10.0  tunnel-2   main
+[admin@mikrotik2] > 
+
+jika sudah selesai kalian bisa melakukan ping antar router menggunakan ip dari interface eoip nya 
+dengan konfigurasi ini kita membuat 
+seolah olah interface eoip seperti tercolok langsung padahal kita hanya melewatkan paketnya lewat ether3 mikrotik dengan 
+ip publicnya dengan menggunakan gre protokol.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
